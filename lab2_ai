@@ -1,0 +1,75 @@
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.metrics import mean_squared_error, mean_absolute_error, accuracy_score, confusion_matrix, classification_report
+from sklearn.preprocessing import LabelEncoder #текст в числа
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns #графики
+
+df = pd.read_csv('processed_bigmart_data.csv')
+
+categorical_columns = df.select_dtypes(include=['object']).columns
+print(f"Категориальные столбцы: {list(categorical_columns)}")
+
+label_encoders = {}
+for col in categorical_columns:
+    le = LabelEncoder()
+    df[col] = le.fit_transform(df[col].astype(str))
+    label_encoders[col] = le
+
+print(f"\nРазмер данных после Label Encoding: {df.shape}")
+print(df.head())
+
+print("\nЛинейная регрессия\n")
+
+x = df.drop(['Item_Weight'], axis=1)
+y = df['Item_Weight']
+
+print(f"Y описание:\n{y.describe()}")
+
+x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.4, random_state=42)
+x_test, x_val, y_test, y_val = train_test_split(x_test, y_test, test_size=0.4, random_state=42)
+
+linear_model = LinearRegression()
+linear_model.fit(x_train, y_train)
+y_prediction = linear_model.predict(x_test)
+
+MSE = mean_squared_error(y_test, y_prediction)
+RMSE = np.sqrt(MSE)
+MAE = mean_absolute_error(y_test, y_prediction)
+
+print(f"Средняя квадратичная ошибка = {MSE}")
+print(f"Корень СКО = {RMSE}")
+print(f"Средняя абсолютная ошибка = {MAE}")
+
+print("\nКлассификация\n")
+
+target_col = 'Item_Fat_Content_Low Fat'
+if target_col in df.columns:
+    x_lr = df.drop([target_col], axis=1)
+    y_lr = df[target_col]
+    
+    x_lr_train, x_lr_test, y_lr_train, y_lr_test = train_test_split(x_lr, y_lr, test_size=0.4, random_state=42)
+    x_lr_test, x_lr_val, y_lr_test, y_lr_val = train_test_split(x_lr_test, y_lr_test, test_size=0.4, random_state=42)
+    
+    logreg_model = LogisticRegression(max_iter=1000)
+    logreg_model.fit(x_lr_train, y_lr_train)
+    y_logreg_pred = logreg_model.predict(x_lr_test)
+    
+    accuracy = accuracy_score(y_lr_test, y_logreg_pred)
+    print(f"Accuracy: {accuracy}")
+    
+    cm = confusion_matrix(y_lr_test, y_logreg_pred)
+    plt.figure(figsize=(4, 3))
+    sns.heatmap(cm, annot=True, fmt='d', cmap='bwr')
+    plt.title('Матрица ошибок')
+    plt.ylabel('Истинная метка')
+    plt.xlabel('Предсказанная метка')
+    plt.show()
+    
+    report = classification_report(y_lr_test, y_logreg_pred)
+    print(report)
+else:
+    print(f"Столбец '{target_col}' не найден")
+    print("Доступные столбцы:", list(df.columns[:10]))
